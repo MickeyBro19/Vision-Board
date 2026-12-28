@@ -16,6 +16,7 @@ export default function App(){
  const fileRef=useRef<HTMLInputElement>(null),canvasRef=useRef<HTMLDivElement>(null),drag=useRef<{id:string;px:number;py:number;x:number;y:number}|null>(null);
  const pinch=useRef<{distance:number;zoom:number;contentX:number;contentY:number}|null>(null);
  const [movingCardId,setMovingCardId]=useState<string|null>(null),[zoom,setZoom]=useState(1);
+ const zoomRef=useRef(zoom);zoomRef.current=zoom;
  useEffect(()=>{localStorage.setItem(KEY,JSON.stringify(journeys))},[journeys]);
  const journey=journeys.find(j=>j.id===journeyId)??null,board=journey?.boards.find(b=>b.year===year)??null;
  useEffect(()=>{if(board)requestAnimationFrame(()=>{const el=canvasRef.current;if(el){el.scrollLeft=(10000*zoom-el.clientWidth)/2;el.scrollTop=(10000*zoom-el.clientHeight)/2}})},[board?.id]);
@@ -23,27 +24,46 @@ export default function App(){
   const el=canvasRef.current;
   if(!el)return;
   const distance=(touches:TouchList)=>Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
+  const midpoint=(touches:TouchList,rect:DOMRect)=>({x:(touches[0].clientX+touches[1].clientX)/2-rect.left,y:(touches[0].clientY+touches[1].clientY)/2-rect.top});
+  const applyZoom=(value:number)=>{
+   const surface=el.querySelector<HTMLElement>(".canvas-zoom-space");
+   const canvas=el.querySelector<HTMLElement>(".vision-canvas");
+   if(surface){surface.style.width=10000*value+"px";surface.style.height=10000*value+"px"}
+   if(canvas)canvas.style.transform="scale("+value+")";
+  };
   const onTouchStart=(event:TouchEvent)=>{
    if(event.touches.length!==2)return;
-   const rect=el.getBoundingClientRect(),midX=(event.touches[0].clientX+event.touches[1].clientX)/2-rect.left,midY=(event.touches[0].clientY+event.touches[1].clientY)/2-rect.top;
-   pinch.current={distance:distance(event.touches),zoom,contentX:(el.scrollLeft+midX)/zoom,contentY:(el.scrollTop+midY)/zoom};
+   const rect=el.getBoundingClientRect(),mid=midpoint(event.touches,rect),currentZoom=zoomRef.current;
+   pinch.current={distance:distance(event.touches),zoom:currentZoom,contentX:(el.scrollLeft+mid.x)/currentZoom,contentY:(el.scrollTop+mid.y)/currentZoom};
+   el.classList.add("is-pinching");
   };
   const onTouchMove=(event:TouchEvent)=>{
    if(event.touches.length!==2||!pinch.current)return;
    event.preventDefault();
-   const start=pinch.current,rect=el.getBoundingClientRect(),midX=(event.touches[0].clientX+event.touches[1].clientX)/2-rect.left,midY=(event.touches[0].clientY+event.touches[1].clientY)/2-rect.top;
-   const next=Math.max(.35,Math.min(1.75,start.zoom*distance(event.touches)/start.distance));
-   setZoom(next);
-   el.scrollLeft=start.contentX*next-midX;
-   el.scrollTop=start.contentY*next-midY;
+   const start=pinch.current,rect=el.getBoundingClientRect(),mid=midpoint(event.touches,rect);
+   const next=Math.max(.35,Math.min(1.75,start.zoom*distance(event.touches)/Math.max(start.distance,1)));
+   applyZoom(next);
+   el.scrollLeft=start.contentX*next-mid.x;
+   el.scrollTop=start.contentY*next-mid.y;
+   start.distance=distance(event.touches);
+   start.zoom=next;
+   start.contentX=(el.scrollLeft+mid.x)/next;
+   start.contentY=(el.scrollTop+mid.y)/next;
+   zoomRef.current=next;
   };
-  const onTouchEnd=(event:TouchEvent)=>{if(event.touches.length<2)pinch.current=null};
+  const finishPinch=()=>{
+   if(!pinch.current)return;
+   pinch.current=null;
+   el.classList.remove("is-pinching");
+   setZoom(zoomRef.current);
+  };
+  const onTouchEnd=(event:TouchEvent)=>{if(event.touches.length<2)finishPinch()};
   el.addEventListener("touchstart",onTouchStart,{passive:true});
   el.addEventListener("touchmove",onTouchMove,{passive:false});
   el.addEventListener("touchend",onTouchEnd,{passive:true});
   el.addEventListener("touchcancel",onTouchEnd,{passive:true});
-  return()=>{el.removeEventListener("touchstart",onTouchStart);el.removeEventListener("touchmove",onTouchMove);el.removeEventListener("touchend",onTouchEnd);el.removeEventListener("touchcancel",onTouchEnd)};
- },[board?.id,zoom]);
+  return()=>{finishPinch();el.removeEventListener("touchstart",onTouchStart);el.removeEventListener("touchmove",onTouchMove);el.removeEventListener("touchend",onTouchEnd);el.removeEventListener("touchcancel",onTouchEnd)};
+ },[board?.id]);
  const canvasX=(value:number)=>value<=100?5000+value*10:value;
  const canvasY=(value:number)=>value<5000?5000+value:value;
  const changeZoom=(next:number)=>{const value=Math.max(.35,Math.min(1.75,Math.round(next*100)/100));const el=canvasRef.current;if(!el){setZoom(value);return}const centerX=(el.scrollLeft+el.clientWidth/2)/zoom,centerY=(el.scrollTop+el.clientHeight/2)/zoom;setZoom(value);requestAnimationFrame(()=>{el.scrollLeft=centerX*value-el.clientWidth/2;el.scrollTop=centerY*value-el.clientHeight/2})};
