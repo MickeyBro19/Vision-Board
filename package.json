@@ -20,5 +20,6 @@
     "@vitejs/plugin-react": "^4.3.4",
     "typescript": "~5.7.2",
     "vite": "^6.0.0"
-  }
+  },
+  "description": "A local-first vision board for organising goals into yearly journeys, connecting milestones, and exporting or importing backups."
 }
