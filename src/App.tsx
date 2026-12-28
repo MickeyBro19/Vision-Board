@@ -8,6 +8,26 @@ type Backup={format:"daydream-journey";version:1;exportedAt:string;journey:Journ
 const KEY="daydream-journeys-v1", palette=["#f4d7a1","#f2c6c2","#c9d9c7","#cbd8ed","#ded0ec","#f4e9bd","#f3eee5"];
 const id=()=>crypto.randomUUID(), today=()=>new Date().toISOString().slice(0,10);
 const load=():Journey[]=>{try{return JSON.parse(localStorage.getItem(KEY)||"[]") as Journey[]}catch{return[]}};
+const isRecord=(value:unknown):value is Record<string,unknown>=>typeof value==="object"&&value!==null&&!Array.isArray(value);
+const isValidCard=(value:unknown):value is Card=>{
+ if(!isRecord(value))return false;
+ return typeof value.id==="string"&&typeof value.date==="string"&&typeof value.title==="string"&&
+  typeof value.subtitle==="string"&&typeof value.description==="string"&&typeof value.completed==="boolean"&&
+  Array.isArray(value.tags)&&value.tags.every(tag=>typeof tag==="string")&&typeof value.color==="string"&&
+  typeof value.shape==="string"&&typeof value.size==="string"&&Number.isFinite(value.x)&&Number.isFinite(value.y)&&
+  (value.parentId===undefined||typeof value.parentId==="string");
+};
+const isValidJourney=(value:unknown):value is Journey=>{
+ if(!isRecord(value)||typeof value.id!=="string"||typeof value.name!=="string"||
+  typeof value.createdAt!=="string"||!Array.isArray(value.boards))return false;
+ return value.boards.every(board=>{
+  if(!isRecord(board)||typeof board.id!=="string"||!Number.isInteger(board.year)||
+   typeof board.heading!=="string"||!Array.isArray(board.cards)||!board.cards.every(isValidCard))return false;
+  const ids=new Set((board.cards as Card[]).map(card=>card.id));
+  return ids.size===(board.cards as Card[]).length&&
+   (board.cards as Card[]).every(card=>!card.parentId||(ids.has(card.parentId)&&card.parentId!==card.id));
+ });
+};
 
 
 export default function App(){
@@ -116,7 +136,17 @@ export default function App(){
  const deleteCard=(cid:string)=>{patchBoard(b=>({...b,cards:b.cards.filter(c=>c.id!==cid).map(c=>c.parentId===cid?{...c,parentId:undefined}:c)}));setCardOpen(false);setEditing(null)};
  const newCard=()=>{setEditing(null);setCardOpen(true);setMenu(false)};
  const exportData=()=>{if(!journey)return;const data:Backup={format:"daydream-journey",version:1,exportedAt:new Date().toISOString(),journey};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=journey.name.toLowerCase().replace(/[^a-z0-9]+/g,"-")+".daydream.json";a.click();URL.revokeObjectURL(url)};
- const importData=async(file?:File)=>{if(!file)return;try{const raw=JSON.parse(await file.text()) as Backup|Journey;const source="journey"in raw?raw.journey:raw;if(!source||typeof source.name!=="string"||!Array.isArray(source.boards))throw Error("This file is not a valid Daydream journey.");const j:Journey={...source,id:id(),boards:source.boards.map(b=>({...b,id:id(),cards:(b.cards||[]).map(c=>({...c}))}))};setJourneys(old=>[j,...old]);openJourney(j);setError("")}catch(e){setError(e instanceof Error?e.message:"Unable to import this file.")}if(fileRef.current)fileRef.current.value=""};
+ const importData=async(file?:File)=>{
+  if(!file)return;
+  try{
+   const raw:unknown=JSON.parse(await file.text());
+   const source=isRecord(raw)&&"journey"in raw?raw.journey:raw;
+   if(!isValidJourney(source))throw Error("This backup is incomplete or contains invalid journey, board, or card data.");
+   const j:Journey={...source,id:id(),boards:source.boards.map(b=>({...b,id:id(),cards:b.cards.map(c=>({...c,tags:[...c.tags]}))}))};
+   setJourneys(old=>[j,...old]);openJourney(j);setError("");
+  }catch(e){setError(e instanceof Error?e.message:"Unable to import this file.");}
+  if(fileRef.current)fileRef.current.value="";
+ }; 
  const removeYear=()=>{if(!journey||year===null)return;const rest=journey.boards.filter(b=>b.year!==year);if(!rest.length){setJourneys(old=>old.filter(j=>j.id!==journey.id));setJourneyId(null);setYear(null)}else{patchJourney(j=>({...j,boards:rest}));setYear(rest[0].year)}setConfirm(false)};
  const removeJourney=()=>{if(journey)setJourneys(old=>old.filter(j=>j.id!==journey.id));setJourneyId(null);setYear(null);setConfirm(false)};
  const onMoveStart=(e:PointerEvent<HTMLButtonElement>,c:Card)=>{
