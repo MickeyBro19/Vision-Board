@@ -54,6 +54,17 @@ export default function App(){
  },[board?.id]);
  useEffect(()=>{
   const el=canvasRef.current;
+  if(!el||!board)return;
+  let frame=0;
+  const observer=new ResizeObserver(()=>{
+   cancelAnimationFrame(frame);
+   frame=requestAnimationFrame(()=>fitCanvasToCards());
+  });
+  observer.observe(el);
+  return()=>{observer.disconnect();cancelAnimationFrame(frame)};
+ },[board?.id]);
+ useEffect(()=>{
+  const el=canvasRef.current;
   if(!el)return;
   const distance=(touches:TouchList)=>Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
   const midpoint=(touches:TouchList,rect:DOMRect)=>({x:(touches[0].clientX+touches[1].clientX)/2-rect.left,y:(touches[0].clientY+touches[1].clientY)/2-rect.top});
