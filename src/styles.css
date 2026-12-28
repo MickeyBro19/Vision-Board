@@ -14,7 +14,7 @@
 .relationship-layer{position:absolute;inset:0;z-index:0;overflow:visible;pointer-events:none}.relationship-curve{filter:drop-shadow(0 2px 2px #5b514022);transition:stroke-width .2s ease,stroke-opacity .2s ease}.vision-card{z-index:1}
 
 /* Keep single-finger canvas panning native; two-finger pinch is handled by the canvas. */
-.canvas-scroller{touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+.canvas-scroller{touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;overflow-anchor:none}
 
 /* Keep pinch gestures directly responsive; avoid layout animation fighting the fingers. */
 .canvas-scroller.is-pinching .vision-canvas{will-change:transform}
