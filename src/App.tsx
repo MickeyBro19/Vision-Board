@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import type {PointerEvent,ReactNode} from "react";
+import {useLocalStorageState} from "./hooks/useLocalStorageState";
 type Card={id:string;date:string;title:string;subtitle:string;description:string;completed:boolean;tags:string[];color:string;shape:string;size:string;x:number;y:number;parentId?:string};
 type Board={id:string;year:number;heading:string;cards:Card[]};
 type Journey={id:string;name:string;createdAt:string;boards:Board[]};
@@ -31,21 +32,13 @@ const isValidJourney=(value:unknown):value is Journey=>{
 
 
 export default function App(){
- const [journeys,setJourneys]=useState<Journey[]>(load),[journeyId,setJourneyId]=useState<string|null>(null),[year,setYear]=useState<number|null>(null);
+ const [journeys,setJourneys,persistenceError]=useLocalStorageState<Journey[]>(KEY,load);
+ const [journeyId,setJourneyId]=useState<string|null>(null),[year,setYear]=useState<number|null>(null);
  const [journeyOpen,setJourneyOpen]=useState(false),[cardOpen,setCardOpen]=useState(false),[editing,setEditing]=useState<Card|null>(null),[menu,setMenu]=useState(false),[confirm,setConfirm]=useState(false),[confirmTarget,setConfirmTarget]=useState<"year"|"journey">("year"),[error,setError]=useState("");
- const [persistenceError,setPersistenceError]=useState("");
  const fileRef=useRef<HTMLInputElement>(null),canvasRef=useRef<HTMLDivElement>(null),drag=useRef<{id:string;startX:number;startY:number;clientX:number;clientY:number;x:number;y:number;zoom:number;element:HTMLElement;frame:number|null}|null>(null);
  const pinch=useRef<{distance:number;zoom:number;contentX:number;contentY:number}|null>(null);
  const [movingCardId,setMovingCardId]=useState<string|null>(null),[zoom,setZoom]=useState(1);
  const zoomRef=useRef(zoom);zoomRef.current=zoom;
- useEffect(()=>{
-  try{
-   localStorage.setItem(KEY,JSON.stringify(journeys));
-   setPersistenceError("");
-  }catch{
-   setPersistenceError("Your changes could not be saved in this browser. Export a backup before closing this page.");
-  }
- },[journeys]);
  const journey=journeys.find(j=>j.id===journeyId)??null,board=journey?.boards.find(b=>b.year===year)??null;
  useEffect(()=>{
   if(!board)return;
