@@ -41,14 +41,12 @@ export default function App(){
    if(event.touches.length!==2||!pinch.current)return;
    event.preventDefault();
    const start=pinch.current,rect=el.getBoundingClientRect(),mid=midpoint(event.touches,rect);
+   // Keep the original pinch anchor stable. Re-basing it on every move causes
+   // accumulated drift when the browser clamps scroll offsets near canvas edges.
    const next=Math.max(.35,Math.min(1.75,start.zoom*distance(event.touches)/Math.max(start.distance,1)));
    applyZoom(next);
    el.scrollLeft=start.contentX*next-mid.x;
    el.scrollTop=start.contentY*next-mid.y;
-   start.distance=distance(event.touches);
-   start.zoom=next;
-   start.contentX=(el.scrollLeft+mid.x)/next;
-   start.contentY=(el.scrollTop+mid.y)/next;
    zoomRef.current=next;
   };
   const finishPinch=()=>{
