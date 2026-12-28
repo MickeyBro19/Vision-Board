@@ -11,7 +11,7 @@ const load=():Journey[]=>{try{return JSON.parse(localStorage.getItem(KEY)||"[]")
 export default function App(){
  const [journeys,setJourneys]=useState<Journey[]>(load),[journeyId,setJourneyId]=useState<string|null>(null),[year,setYear]=useState<number|null>(null);
  const [journeyOpen,setJourneyOpen]=useState(false),[cardOpen,setCardOpen]=useState(false),[editing,setEditing]=useState<Card|null>(null),[menu,setMenu]=useState(false),[confirm,setConfirm]=useState(false),[error,setError]=useState("");
- const fileRef=useRef<HTMLInputElement>(null),canvasRef=useRef<HTMLElement>(null),drag=useRef<{id:string;px:number;py:number;x:number;y:number}|null>(null);
+ const fileRef=useRef<HTMLInputElement>(null),canvasRef=useRef<HTMLDivElement>(null),drag=useRef<{id:string;px:number;py:number;x:number;y:number}|null>(null);
  const [movingCardId,setMovingCardId]=useState<string|null>(null),[zoom,setZoom]=useState(1);
  useEffect(()=>{localStorage.setItem(KEY,JSON.stringify(journeys))},[journeys]);
  const journey=journeys.find(j=>j.id===journeyId)??null,board=journey?.boards.find(b=>b.year===year)??null;
