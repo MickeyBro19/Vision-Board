@@ -19,7 +19,34 @@ export default function App(){
  const zoomRef=useRef(zoom);zoomRef.current=zoom;
  useEffect(()=>{localStorage.setItem(KEY,JSON.stringify(journeys))},[journeys]);
  const journey=journeys.find(j=>j.id===journeyId)??null,board=journey?.boards.find(b=>b.year===year)??null;
- useEffect(()=>{if(board)requestAnimationFrame(()=>{const el=canvasRef.current;if(el){el.scrollLeft=(10000*zoom-el.clientWidth)/2;el.scrollTop=(10000*zoom-el.clientHeight)/2}})},[board?.id]);
+ useEffect(()=>{
+  if(!board)return;
+  const frame=requestAnimationFrame(()=>{
+   const el=canvasRef.current;
+   if(!el)return;
+   if(!board.cards.length){
+    const initialZoom=1;
+    zoomRef.current=initialZoom;
+    setZoom(initialZoom);
+    el.scrollLeft=(10000*initialZoom-el.clientWidth)/2;
+    el.scrollTop=(10000*initialZoom-el.clientHeight)/2;
+    return;
+   }
+   const cards=board.cards;
+   const minX=Math.min(...cards.map(c=>c.x<=100?5000+c.x*10:c.x));
+   const minY=Math.min(...cards.map(c=>c.y<5000?5000+c.y:c.y));
+   const maxX=Math.max(...cards.map(c=>(c.x<=100?5000+c.x*10:c.x)+340));
+   const maxY=Math.max(...cards.map(c=>(c.y<5000?5000+c.y:c.y)+520));
+   const padding=120,spanX=maxX-minX+padding*2,spanY=maxY-minY+padding*2;
+   const next=Math.max(.35,Math.min(1.75,el.clientWidth/spanX,el.clientHeight/spanY));
+   const centerX=(minX+maxX)/2,centerY=(minY+maxY)/2;
+   zoomRef.current=next;
+   setZoom(next);
+   el.scrollLeft=centerX*next-el.clientWidth/2;
+   el.scrollTop=centerY*next-el.clientHeight/2;
+  });
+  return()=>cancelAnimationFrame(frame);
+ },[board?.id]);
  useEffect(()=>{
   const el=canvasRef.current;
   if(!el)return;
