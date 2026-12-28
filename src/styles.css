@@ -42,3 +42,11 @@
 .menu-icon{width:22px;flex:0 0 22px;text-align:center;font-size:17px;color:#647565}
 .journey-menu-divider{height:1px;background:var(--line);margin:5px 8px}
 @media(max-width:650px){.hamburger-btn{min-width:40px;padding:8px 10px;font-size:11px}.journey-menu{right:0;top:calc(100% + 8px);width:230px}}
+
+
+/* AI-assisted starter journey prompt on the landing page. */
+.ai-prompt{background:#344d43;color:#fff;box-shadow:0 5px 14px #344d4320}
+.ai-prompt:hover{background:#263e34}
+.ai-prompt-info{max-width:480px;margin:15px 0 0;color:#77776e;font-size:11px;line-height:1.75}
+.ai-prompt-info b{color:#435b4b;font-weight:700}
+@media(max-width:650px){.ai-prompt-info{font-size:10px;margin-top:12px}.hero-actions .ai-prompt{order:-1}}
