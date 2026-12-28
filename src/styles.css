@@ -7,3 +7,6 @@
 
 /* The canvas viewport stays fixed; only its inner surface scrolls. */
 .canvas-wrap{overflow:hidden}
+
+/* Relationship arrows sit behind cards and never intercept pointer events. */
+.card-connectors{position:absolute;left:0;top:0;z-index:0;overflow:visible;pointer-events:none}
