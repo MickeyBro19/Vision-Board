@@ -14,8 +14,8 @@ export default function App(){
  const fileRef=useRef<HTMLInputElement>(null),canvasRef=useRef<HTMLElement>(null),drag=useRef<{id:string;px:number;py:number;x:number;y:number}|null>(null);
  const [movingCardId,setMovingCardId]=useState<string|null>(null);
  useEffect(()=>{localStorage.setItem(KEY,JSON.stringify(journeys))},[journeys]);
- useEffect(()=>{if(board)requestAnimationFrame(()=>{const el=canvasRef.current;if(el){el.scrollLeft=(el.scrollWidth-el.clientWidth)/2;el.scrollTop=(el.scrollHeight-el.clientHeight)/2}})},[board?.id]);
  const journey=journeys.find(j=>j.id===journeyId)??null,board=journey?.boards.find(b=>b.year===year)??null;
+ useEffect(()=>{if(board)requestAnimationFrame(()=>{const el=canvasRef.current;if(el){el.scrollLeft=(el.scrollWidth-el.clientWidth)/2;el.scrollTop=(el.scrollHeight-el.clientHeight)/2}})},[board?.id]);
  const canvasX=(value:number)=>value<=100?5000+value*10:value;
  const canvasY=(value:number)=>value<5000?5000+value:value;
  const patchJourney=(fn:(j:Journey)=>Journey)=>{if(journey) setJourneys(old=>old.map(j=>j.id===journey.id?fn(j):j))};
