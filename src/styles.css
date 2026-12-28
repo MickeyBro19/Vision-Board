@@ -8,9 +8,4 @@
 /* The canvas viewport stays fixed; only its inner surface scrolls. */
 .canvas-wrap{overflow:hidden}
 
-/* Relationship arrows sit behind cards and never intercept pointer events. */
-.card-connectors{position:absolute;left:0;top:0;z-index:10000;overflow:visible;pointer-events:none}
 
-/* Curved, dashed connectors with a subtle contrasting outline. */
-.connector-outline{fill:none;stroke:#655c50;stroke-width:12;stroke-linecap:round;stroke-linejoin:round;opacity:.72}
-.connector-dash{fill:none;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:15 11}
