@@ -21,30 +21,7 @@ export default function App(){
  const journey=journeys.find(j=>j.id===journeyId)??null,board=journey?.boards.find(b=>b.year===year)??null;
  useEffect(()=>{
   if(!board)return;
-  const frame=requestAnimationFrame(()=>{
-   const el=canvasRef.current;
-   if(!el)return;
-   if(!board.cards.length){
-    const initialZoom=1;
-    zoomRef.current=initialZoom;
-    setZoom(initialZoom);
-    el.scrollLeft=(10000*initialZoom-el.clientWidth)/2;
-    el.scrollTop=(10000*initialZoom-el.clientHeight)/2;
-    return;
-   }
-   const cards=board.cards;
-   const minX=Math.min(...cards.map(c=>c.x<=100?5000+c.x*10:c.x));
-   const minY=Math.min(...cards.map(c=>c.y<5000?5000+c.y:c.y));
-   const maxX=Math.max(...cards.map(c=>(c.x<=100?5000+c.x*10:c.x)+340));
-   const maxY=Math.max(...cards.map(c=>(c.y<5000?5000+c.y:c.y)+520));
-   const padding=120,spanX=maxX-minX+padding*2,spanY=maxY-minY+padding*2;
-   const next=Math.max(.35,Math.min(1.75,el.clientWidth/spanX,el.clientHeight/spanY));
-   const centerX=(minX+maxX)/2,centerY=(minY+maxY)/2;
-   zoomRef.current=next;
-   setZoom(next);
-   el.scrollLeft=centerX*next-el.clientWidth/2;
-   el.scrollTop=centerY*next-el.clientHeight/2;
-  });
+  const frame=requestAnimationFrame(()=>fitCanvasToCards());
   return()=>cancelAnimationFrame(frame);
  },[board?.id]);
  useEffect(()=>{
@@ -91,8 +68,45 @@ export default function App(){
  },[board?.id]);
  const canvasX=(value:number)=>value<=100?5000+value*10:value;
  const canvasY=(value:number)=>value<5000?5000+value:value;
+ const applyCanvasZoom=(value:number)=>{
+  const el=canvasRef.current;
+  if(!el)return;
+  const surface=el.querySelector<HTMLElement>(".canvas-zoom-space");
+  const canvas=el.querySelector<HTMLElement>(".vision-canvas");
+  if(surface){surface.style.width=10000*value+"px";surface.style.height=10000*value+"px"}
+  if(canvas)canvas.style.transform="scale("+value+")";
+  zoomRef.current=value;
+  setZoom(value);
+ };
+ const fitCanvasToCards=()=>{
+  const el=canvasRef.current;
+  if(!el)return;
+  const canvas=el.querySelector<HTMLElement>(".vision-canvas");
+  const cards=canvas?Array.from(canvas.querySelectorAll<HTMLElement>(".vision-card")):[];
+  if(!cards.length){
+   const value=1;
+   applyCanvasZoom(value);
+   el.scrollLeft=(10000*value-el.clientWidth)/2;
+   el.scrollTop=(10000*value-el.clientHeight)/2;
+   return;
+  }
+  const minX=Math.min(...cards.map(card=>card.offsetLeft));
+  const minY=Math.min(...cards.map(card=>card.offsetTop));
+  const maxX=Math.max(...cards.map(card=>card.offsetLeft+card.offsetWidth));
+  const maxY=Math.max(...cards.map(card=>card.offsetTop+card.offsetHeight));
+  const padding=100;
+  const spanX=Math.max(1,maxX-minX+padding*2);
+  const spanY=Math.max(1,maxY-minY+padding*2);
+  const availableWidth=Math.max(1,el.clientWidth-padding);
+  const availableHeight=Math.max(1,el.clientHeight-padding);
+  const value=Math.max(.35,Math.min(1.75,availableWidth/spanX,availableHeight/spanY));
+  const centerX=(minX+maxX)/2,centerY=(minY+maxY)/2;
+  applyCanvasZoom(value);
+  el.scrollLeft=Math.max(0,centerX*value-el.clientWidth/2);
+  el.scrollTop=Math.max(0,centerY*value-el.clientHeight/2);
+ };
  const changeZoom=(next:number)=>{const value=Math.max(.35,Math.min(1.75,Math.round(next*100)/100));const el=canvasRef.current;if(!el){setZoom(value);return}const centerX=(el.scrollLeft+el.clientWidth/2)/zoom,centerY=(el.scrollTop+el.clientHeight/2)/zoom;setZoom(value);requestAnimationFrame(()=>{el.scrollLeft=centerX*value-el.clientWidth/2;el.scrollTop=centerY*value-el.clientHeight/2})};
- const findAllContent=()=>{const el=canvasRef.current;if(!el||!board?.cards.length)return;const cards=board.cards;const minX=Math.min(...cards.map(c=>canvasX(c.x))),minY=Math.min(...cards.map(c=>canvasY(c.y)));const maxX=Math.max(...cards.map(c=>canvasX(c.x)+340)),maxY=Math.max(...cards.map(c=>canvasY(c.y)+520));const padding=100;const spanX=maxX-minX+padding*2,spanY=maxY-minY+padding*2;const next=Math.max(.35,Math.min(1.75,el.clientWidth/spanX,el.clientHeight/spanY));const centerX=(minX+maxX)/2,centerY=(minY+maxY)/2;setZoom(next);requestAnimationFrame(()=>{el.scrollLeft=centerX*next-el.clientWidth/2;el.scrollTop=centerY*next-el.clientHeight/2})};
+ const findAllContent=()=>fitCanvasToCards();
  const patchJourney=(fn:(j:Journey)=>Journey)=>{if(journey) setJourneys(old=>old.map(j=>j.id===journey.id?fn(j):j))};
  const patchBoard=(fn:(b:Board)=>Board)=>{if(journey&&year!==null)patchJourney(j=>({...j,boards:j.boards.map(b=>b.year===year?fn(b):b)}))};
  const openJourney=(j:Journey)=>{setJourneyId(j.id);setYear(j.boards[0]?.year??null)};
