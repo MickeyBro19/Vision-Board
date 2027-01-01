@@ -1,8 +1,8 @@
 # Daydream — Vision Board
 
-Daydream is a personal, local-first vision board for turning ideas into a visual plan. Create journeys, organise them into yearly boards, pin goals as cards, connect related milestones, and arrange everything on an open canvas.
+Daydream is a personal vision board for turning ideas into a visual plan. Create journeys, organise them into yearly boards, pin goals as cards, connect related milestones, and arrange everything on an open canvas.
 
-**No account or backend is required.** Your journeys are stored in your browser.
+**Sign in with Google to sync your data to your own hidden Google Drive app-data space.** Each Google account has its own isolated Daydream data. The application does not store personal board content in a developer-owned Drive or central database.
 
 ## Features
 
@@ -62,17 +62,28 @@ npm run preview
 
 The build command runs the TypeScript project build followed by the Vite production build.
 
-## Data and backups
+## Data, Google Drive and backups
 
-Daydream stores journey data in the browser's `localStorage`. There is no application account or remote database in this project.
+Daydream stores the signed-in user's journeys in that user's Google Drive `appDataFolder`, using the narrow `https://www.googleapis.com/auth/drive.appdata` scope. This is a hidden, app-specific storage area. It is not a folder in the developer's Drive, is not visible in the normal Drive UI, and is isolated per Google account.
 
-This means:
-- Your saved journeys are available in the same browser profile on the same device.
-- Browser site-data clearing, profile changes or device changes can make local journeys unavailable.
-- Use **Backup JSON** regularly and keep a copy somewhere safe.
-- To move a journey to another browser or device, export its JSON backup and import that file there.
+- Access tokens are held in memory only; they are not written to localStorage, sessionStorage, or the repository.
+- Daydream requests a fresh Google authorisation when a session needs to be established again. Closing the tab clears the in-memory token; it does not sign the user out of Google globally.
+- Changes are debounced and autosaved to the user's Drive. The workspace shows the current save state.
+- Existing browser-local journeys are migrated to Drive on the first successful sign-in if that account has no Daydream data yet. The legacy local copy is left untouched as a recovery source.
+- Use **Backup JSON** regularly. PNG and PDF exports are for viewing and sharing; JSON is the editable recovery format.
 
-PNG and PDF exports are for viewing and sharing. Use the JSON backup when you need to restore or move editable journey data.
+### Google Cloud setup
+
+1. Create or select a Google Cloud project and enable the **Google Drive API**.
+2. Configure the OAuth consent screen and add the `drive.appdata` scope.
+3. Create an OAuth client with application type **Web application**.
+4. Add the deployed origin to **Authorised JavaScript origins** (for GitHub Pages: `https://mickeybro19.github.io`). Add `http://localhost:5173` for local development.
+5. Set the OAuth client ID as the GitHub Actions repository variable `VITE_GOOGLE_CLIENT_ID`. This is a public client identifier, not a client secret. Never put a client secret, access token, or refresh token in frontend code or Git.
+6. For local development, create `.env.local` with `VITE_GOOGLE_CLIENT_ID=your-client-id`. Do not commit this file.
+
+The browser OAuth token model is used; there is no backend token exchange or stored refresh token. Google access tokens are short-lived and may require the user to authorise again. Users can revoke Daydream's access from their Google Account security settings.
+
+The application requests only its own hidden app-data space. It does not request access to the user's ordinary Drive files.
 
 ## Tech stack
 
@@ -82,7 +93,7 @@ PNG and PDF exports are for viewing and sharing. Use the JSON backup when you ne
 - CSS
 - `html-to-image` for PNG rendering
 - `jsPDF` for PDF generation
-- Browser `localStorage` for persistence
+- Google Identity Services for browser OAuth\n- Google Drive API `appDataFolder` for per-user persistence
 
 ## Project structure
 
