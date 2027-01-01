@@ -163,11 +163,22 @@ export function useGoogleDriveState<T extends Journey[]>() {
     }
   }, [loadFromDrive]);
 
-  const signOut = useCallback(() => {
+  const signOut = useCallback(async () => {
     const token = tokenRef.current;
+    if (loadedRef.current && token) {
+      try {
+        await writeQueueRef.current.catch(() => undefined);
+        if (JSON.stringify(value) !== lastSavedRef.current) await save(value);
+      } catch (cause) {
+        setStatus("error");
+        setError(cause instanceof Error ? `Sign-out paused because the latest changes could not be saved: ${cause.message}` : "Sign-out paused because changes could not be saved.");
+        return;
+      }
+    }
     tokenRef.current = null;
     expiresAtRef.current = 0;
     fileIdRef.current = null;
+    lastSavedRef.current = null;
     loadedRef.current = false;
     setValue([] as unknown as T);
     setStatus("signed-out");
@@ -175,7 +186,7 @@ export function useGoogleDriveState<T extends Journey[]>() {
     if (token && window.google?.accounts?.oauth2) {
       window.google.accounts.oauth2.revoke(token, () => undefined);
     }
-  }, []);
+  }, [save, value]);
 
   useEffect(() => {
     if (!loadedRef.current || status !== "ready") return;
