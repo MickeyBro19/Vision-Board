@@ -151,7 +151,7 @@ export function useGoogleDriveState<T extends Journey[]>() {
         tokenClientRef.current.requestAccessToken({ prompt: "select_account" });
       });
       if (!token) return;
-      await loadFromDrive();
+      if (!loadedRef.current) await loadFromDrive();\n      else { setStatus("ready"); setError(""); }
     } catch (cause) {
       tokenRef.current = null;
       setStatus("error");
@@ -199,5 +199,5 @@ export function useGoogleDriveState<T extends Journey[]>() {
     return () => window.removeEventListener("pagehide", clearOnClose);
   }, []);
 
-  return { value, setValue, status, error, configured, signIn, signOut, signedIn: status !== "signed-out" };
+  return { value, setValue, status, error, configured, signIn, signOut, signedIn: loadedRef.current };
 }
