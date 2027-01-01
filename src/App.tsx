@@ -12,24 +12,42 @@ const AI_STARTER_PROMPT = "You are helping me create a thoughtful starting point
 const id=()=>crypto.randomUUID(), today=()=>new Date().toISOString().slice(0,10);
 const load=():Journey[]=>{try{return JSON.parse(localStorage.getItem(KEY)||"[]") as Journey[]}catch{return[]}};
 const isRecord=(value:unknown):value is Record<string,unknown>=>typeof value==="object"&&value!==null&&!Array.isArray(value);
+const allowedColors=new Set(palette);
+const allowedShapes=new Set(["paper","rounded","ticket"]);
+const allowedSizes=new Set(["small","medium","large"]);
 const isValidCard=(value:unknown):value is Card=>{
  if(!isRecord(value))return false;
- return typeof value.id==="string"&&typeof value.date==="string"&&typeof value.title==="string"&&
+ const validDate=value.date===""||(typeof value.date==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value.date)&&!Number.isNaN(Date.parse(value.date+"T00:00:00")));
+ return typeof value.id==="string"&&value.id.trim().length>0&&validDate&&
+  typeof value.title==="string"&&value.title.trim().length>0&&
   typeof value.subtitle==="string"&&typeof value.description==="string"&&typeof value.completed==="boolean"&&
-  Array.isArray(value.tags)&&value.tags.every(tag=>typeof tag==="string")&&typeof value.color==="string"&&
-  typeof value.shape==="string"&&typeof value.size==="string"&&Number.isFinite(value.x)&&Number.isFinite(value.y)&&
-  (value.parentId===undefined||typeof value.parentId==="string");
+  Array.isArray(value.tags)&&value.tags.every(tag=>typeof tag==="string")&&
+  typeof value.color==="string"&&allowedColors.has(value.color)&&
+  typeof value.shape==="string"&&allowedShapes.has(value.shape)&&
+  typeof value.size==="string"&&allowedSizes.has(value.size)&&
+  typeof value.x==="number"&&Number.isFinite(value.x)&&typeof value.y==="number"&&Number.isFinite(value.y)&&
+  (value.parentId===undefined||(typeof value.parentId==="string"&&value.parentId.trim().length>0));
 };
 const isValidJourney=(value:unknown):value is Journey=>{
- if(!isRecord(value)||typeof value.id!=="string"||typeof value.name!=="string"||
-  typeof value.createdAt!=="string"||!Array.isArray(value.boards))return false;
- return value.boards.every(board=>{
-  if(!isRecord(board)||typeof board.id!=="string"||!Number.isInteger(board.year)||
-   typeof board.heading!=="string"||!Array.isArray(board.cards)||!board.cards.every(isValidCard))return false;
+ if(!isRecord(value)||typeof value.id!=="string"||!value.id.trim()||
+  typeof value.name!=="string"||!value.name.trim()||
+  typeof value.createdAt!=="string"||Number.isNaN(Date.parse(value.createdAt))||
+  !Array.isArray(value.boards)||value.boards.length===0)return false;
+ const boardIds=new Set<string>(),cardIds=new Set<string>();
+ for(const board of value.boards){
+  if(!isRecord(board)||typeof board.id!=="string"||!board.id.trim()||boardIds.has(board.id)||
+   typeof board.year!=="number"||!Number.isInteger(board.year)||
+   typeof board.heading!=="string"||!board.heading.trim()||
+   !Array.isArray(board.cards)||!board.cards.every(isValidCard))return false;
+  boardIds.add(board.id);
   const ids=new Set((board.cards as Card[]).map(card=>card.id));
-  return ids.size===(board.cards as Card[]).length&&
-   (board.cards as Card[]).every(card=>!card.parentId||(ids.has(card.parentId)&&card.parentId!==card.id));
- });
+  if(ids.size!==(board.cards as Card[]).length)return false;
+  for(const card of board.cards as Card[]){
+   if(cardIds.has(card.id)||(card.parentId&&(!ids.has(card.parentId)||card.parentId===card.id)))return false;
+   cardIds.add(card.id);
+  }
+ }
+ return true;
 };
 
 
