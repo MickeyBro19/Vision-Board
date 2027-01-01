@@ -47,3 +47,6 @@
 .ai-prompt-info{max-width:480px;margin:15px 0 0;color:#77776e;font-size:11px;line-height:1.75}
 .ai-prompt-info b{color:#435b4b;font-weight:700}
 @media(max-width:650px){.ai-prompt-info{font-size:10px;margin-top:12px}.hero-actions .ai-prompt{order:-1}}
+
+
+.drive-save-status{font-size:11px;letter-spacing:.04em;color:#6d756b;white-space:nowrap}.top-actions{gap:10px}@media(max-width:640px){.drive-save-status{display:none}}
