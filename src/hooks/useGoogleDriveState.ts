@@ -34,7 +34,8 @@ export function useGoogleDriveState<T extends Journey[]>() {
   const [configured, setConfigured] = useState(Boolean(clientId?.trim()));
   const tokenRef = useRef<string | null>(null);
   const expiresAtRef = useRef(0);
-  const fileIdRef = useRef<string | null>(null);\n  const lastSavedRef = useRef<string | null>(null);
+  const fileIdRef = useRef<string | null>(null);
+  const lastSavedRef = useRef<string | null>(null);
   const loadedRef = useRef(false);
   const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
   const tokenClientRef = useRef<GoogleTokenClient | null>(null);
