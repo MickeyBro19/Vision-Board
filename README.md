@@ -2,7 +2,7 @@
 
 Daydream is a personal vision board for turning ideas into a visual plan. Create journeys, organise them into yearly boards, pin goals as cards, connect related milestones, and arrange everything on an open canvas.
 
-**Sign in with Google to sync your data to your own hidden Google Drive app-data space.** Each Google account has its own isolated Daydream data. The application does not store personal board content in a developer-owned Drive or central database.
+**Sign in with Google and Daydream automatically creates or opens a `Daydream` folder in your own Google Drive.** Your boards are stored in a JSON file inside that folder. Each Google account has its own data; there is no shared application database or developer-managed user storage.
 
 ## Features
 
@@ -64,11 +64,11 @@ The build command runs the TypeScript project build followed by the Vite product
 
 ## Data, Google Drive and backups
 
-Daydream stores the signed-in user's journeys in that user's Google Drive `appDataFolder`, using the narrow `https://www.googleapis.com/auth/drive.appdata` scope. This is a hidden, app-specific storage area. It is not a folder in the developer's Drive, is not visible in the normal Drive UI, and is isolated per Google account.
+Daydream stores the signed-in user's journeys in a visible `My Drive/Daydream/daydream-boards.json` file. The app uses Google's `drive.file` scope for files it creates and the `drive.appdata` scope only to migrate data from the earlier hidden-storage version. Data belongs to the user's Google account; the developer does not host, view or manage the boards.
 
 - Access tokens are held in memory only; they are not written to localStorage, sessionStorage, or the repository.
 - Daydream requests a fresh Google authorisation when a session needs to be established again. Closing the tab clears the in-memory token; it does not sign the user out of Google globally.
-- Changes are debounced and autosaved to the user's Drive. The workspace shows the current save state.
+- After Google sign-in, a loading screen appears while Daydream checks the user's Drive for the Daydream folder and saved board file.\n- If the file exists, Daydream imports it and opens the saved workspace. If it does not exist, Daydream creates the folder and a fresh empty data file automatically.\n- Changes are debounced and autosaved to the user's Drive. The workspace shows the current save state.
 - Existing browser-local journeys are migrated to Drive on the first successful sign-in if that account has no Daydream data yet. The legacy local copy is left untouched as a recovery source.
 - Use **Backup JSON** regularly. PNG and PDF exports are for viewing and sharing; JSON is the editable recovery format.
 
@@ -83,7 +83,7 @@ Daydream stores the signed-in user's journeys in that user's Google Drive `appDa
 
 The browser OAuth token model is used; there is no backend token exchange or stored refresh token. Google access tokens are short-lived and may require the user to authorise again. Users can revoke Daydream's access from their Google Account security settings.
 
-The application requests only its own hidden app-data space. It does not request access to the user's ordinary Drive files.
+The application requests access to files it creates in its own Daydream folder, plus its legacy app-data space for migration. It does not request broad access to all Drive files.
 
 ## Tech stack
 
@@ -93,7 +93,7 @@ The application requests only its own hidden app-data space. It does not request
 - CSS
 - `html-to-image` for PNG rendering
 - `jsPDF` for PDF generation
-- Google Identity Services for browser OAuth\n- Google Drive API `appDataFolder` for per-user persistence
+- Google Identity Services for browser OAuth\n- Google Drive API for per-user folder and JSON-file persistence
 
 ## Project structure
 
