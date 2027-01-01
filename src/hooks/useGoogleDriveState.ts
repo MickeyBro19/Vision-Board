@@ -96,7 +96,8 @@ export function useGoogleDriveState<T extends Journey[]>() {
       const contentResponse = await api(`${API}/files/${encodeURIComponent(file.id)}?alt=media`);
       const payload = await contentResponse.json() as { version?: number; journeys?: T };
       if (payload.version !== 1 || !Array.isArray(payload.journeys)) throw new Error("The Daydream data file has an unsupported or invalid format. Your Drive data was not overwritten.");
-      setValue(payload.journeys);\n      lastSavedRef.current = JSON.stringify(payload.journeys);
+      setValue(payload.journeys);
+      lastSavedRef.current = JSON.stringify(payload.journeys);
     } else {
       fileIdRef.current = null;
       let legacy: T = [] as unknown as T;
@@ -151,7 +152,8 @@ export function useGoogleDriveState<T extends Journey[]>() {
         tokenClientRef.current.requestAccessToken({ prompt: "select_account" });
       });
       if (!token) return;
-      if (!loadedRef.current) await loadFromDrive();\n      else { setStatus("ready"); setError(""); }
+      if (!loadedRef.current) await loadFromDrive();
+      else { setStatus("ready"); setError(""); }
     } catch (cause) {
       tokenRef.current = null;
       setStatus("error");
