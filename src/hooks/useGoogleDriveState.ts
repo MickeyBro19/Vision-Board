@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
-const FILE_NAME = "daydream-data-v1.json";
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.appdata";
+const FOLDER_NAME = "Daydream";
+const FILE_NAME = "daydream-boards.json";
+const LEGACY_FILE_NAME = "daydream-data-v1.json";
 const LEGACY_KEY = "daydream-journeys-v1";
 const API = "https://www.googleapis.com/drive/v3";
 const UPLOAD_API = "https://www.googleapis.com/upload/drive/v3";
@@ -9,7 +11,7 @@ const UPLOAD_API = "https://www.googleapis.com/upload/drive/v3";
 type Journey = { id: string; name: string; createdAt: string; boards: unknown[] };
 type GoogleTokenResponse = { access_token?: string; expires_in?: number; error?: string; error_description?: string };
 type GoogleTokenClient = { requestAccessToken: (options?: { prompt?: string }) => void };
-type DriveFile = { id: string; name: string };
+type DriveFile = { id: string; name: string; mimeType?: string; modifiedTime?: string };
 type GoogleIdentity = {
   accounts: {
     oauth2: {
@@ -31,15 +33,14 @@ export function useGoogleDriveState<T extends Journey[]>() {
   const [value, setValue] = useState<T>([] as unknown as T);
   const [status, setStatus] = useState<"signed-out" | "loading" | "ready" | "saving" | "error" | "needs-reauth">("signed-out");
   const [error, setError] = useState("");
-  const [configured, setConfigured] = useState(Boolean(clientId?.trim()));
+  const [configured] = useState(Boolean(clientId?.trim()));
   const tokenRef = useRef<string | null>(null);
   const expiresAtRef = useRef(0);
+  const folderIdRef = useRef<string | null>(null);
   const fileIdRef = useRef<string | null>(null);
   const lastSavedRef = useRef<string | null>(null);
   const loadedRef = useRef(false);
   const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
-  const tokenClientRef = useRef<GoogleTokenClient | null>(null);
-  const pendingLoginRef = useRef<((token: string) => void) | null>(null);
 
   const api = useCallback(async (path: string, init: RequestInit = {}) => {
     const token = tokenRef.current;
@@ -55,7 +56,7 @@ export function useGoogleDriveState<T extends Journey[]>() {
     if (response.status === 401) {
       tokenRef.current = null;
       setStatus("needs-reauth");
-      throw new Error("Google authorization expired. Sign in again to continue.");
+      throw new Error("Google authorisation expired. Sign in again to continue.");
     }
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
@@ -64,11 +65,33 @@ export function useGoogleDriveState<T extends Journey[]>() {
     return response;
   }, []);
 
+  const ensureFolder = useCallback(async () => {
+    const query = encodeURIComponent(`name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+    const response = await api(`${API}/files?q=${query}&spaces=drive&pageSize=100&fields=files(id,name,modifiedTime)`);
+    const result = await response.json() as { files?: DriveFile[] };
+    const existing = result.files?.[0];
+    if (existing?.id) {
+      folderIdRef.current = existing.id;
+      return existing.id;
+    }
+    const createdResponse = await api(`${API}/files?fields=id,name`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" }),
+    });
+    const created = await createdResponse.json() as DriveFile;
+    if (!created.id) throw new Error("Google Drive did not return the Daydream folder ID.");
+    folderIdRef.current = created.id;
+    return created.id;
+  }, [api]);
+
   const save = useCallback(async (data: T) => {
+    const folderId = folderIdRef.current;
+    if (!folderId) throw new Error("The Daydream Drive folder is not ready. Reconnect to Google Drive.");
     const body = JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), journeys: data });
     if (!fileIdRef.current) {
       const boundary = "daydream_" + crypto.randomUUID().replace(/-/g, "");
-      const metadata = { name: FILE_NAME, parents: ["appDataFolder"], mimeType: "application/json" };
+      const metadata = { name: FILE_NAME, parents: [folderId], mimeType: "application/json" };
       const multipart = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${body}\r\n--${boundary}--`;
       const response = await api(`${UPLOAD_API}/files?uploadType=multipart&fields=id`, {
         method: "POST",
@@ -76,7 +99,7 @@ export function useGoogleDriveState<T extends Journey[]>() {
         body: multipart,
       });
       const created = await response.json() as { id?: string };
-      if (!created.id) throw new Error("Google Drive did not return a file ID.");
+      if (!created.id) throw new Error("Google Drive did not return the Daydream data file ID.");
       fileIdRef.current = created.id;
       return;
     }
@@ -87,40 +110,60 @@ export function useGoogleDriveState<T extends Journey[]>() {
     });
   }, [api]);
 
+  const readJourneyFile = useCallback(async (file: DriveFile) => {
+    const response = await api(`${API}/files/${encodeURIComponent(file.id)}?alt=media`);
+    const payload = await response.json() as { version?: number; journeys?: T };
+    if (payload.version !== 1 || !Array.isArray(payload.journeys)) {
+      throw new Error("The Daydream data file is invalid or uses an unsupported version. The file was left untouched.");
+    }
+    fileIdRef.current = file.id;
+    setValue(payload.journeys);
+    lastSavedRef.current = JSON.stringify(payload.journeys);
+  }, [api]);
+
   const loadFromDrive = useCallback(async () => {
     setStatus("loading");
-    const listResponse = await api(`${API}/files?spaces=appDataFolder&q=${encodeURIComponent(`name='${FILE_NAME}' and trashed=false`)}&pageSize=1&fields=files(id,name)`);
-    const listed = await listResponse.json() as { files?: DriveFile[] };
-    const file = listed.files?.[0];
-    if (file?.id) {
-      fileIdRef.current = file.id;
-      const contentResponse = await api(`${API}/files/${encodeURIComponent(file.id)}?alt=media`);
-      const payload = await contentResponse.json() as { version?: number; journeys?: T };
-      if (payload.version !== 1 || !Array.isArray(payload.journeys)) throw new Error("The Daydream data file has an unsupported or invalid format. Your Drive data was not overwritten.");
-      setValue(payload.journeys);
-      lastSavedRef.current = JSON.stringify(payload.journeys);
+    const folderId = await ensureFolder();
+    const fileQuery = encodeURIComponent(`'${folderId}' in parents and name='${FILE_NAME}' and trashed=false`);
+    const fileResponse = await api(`${API}/files?q=${fileQuery}&spaces=drive&pageSize=100&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime)`);
+    const fileResult = await fileResponse.json() as { files?: DriveFile[] };
+    const existingFile = fileResult.files?.[0];
+
+    if (existingFile) {
+      await readJourneyFile(existingFile);
     } else {
+      // Migrate data from the earlier hidden app-data implementation when present.
+      const legacyQuery = encodeURIComponent(`name='${LEGACY_FILE_NAME}' and trashed=false`);
+      const legacyResponse = await api(`${API}/files?q=${legacyQuery}&spaces=appDataFolder&pageSize=1&fields=files(id,name)`);
+      const legacyResult = await legacyResponse.json() as { files?: DriveFile[] };
+      const legacyFile = legacyResult.files?.[0];
+      let initial: T = [] as unknown as T;
+      if (legacyFile) {
+        const content = await api(`${API}/files/${encodeURIComponent(legacyFile.id)}?alt=media`);
+        const payload = await content.json() as { version?: number; journeys?: T };
+        if (payload.version === 1 && Array.isArray(payload.journeys)) initial = payload.journeys;
+      } else {
+        try {
+          const raw = localStorage.getItem(LEGACY_KEY);
+          if (raw) {
+            const parsed: unknown = JSON.parse(raw);
+            if (Array.isArray(parsed)) initial = parsed as T;
+          }
+        } catch { /* Leave invalid legacy browser data untouched for manual recovery. */ }
+      }
+      setValue(initial);
       fileIdRef.current = null;
-      let legacy: T = [] as unknown as T;
-      try {
-        const raw = localStorage.getItem(LEGACY_KEY);
-        if (raw) {
-          const parsed: unknown = JSON.parse(raw);
-          if (Array.isArray(parsed)) legacy = parsed as T;
-        }
-      } catch { /* Invalid legacy browser data is left untouched for manual recovery. */ }
-      setValue(legacy);
-      if (legacy.length) await save(legacy);
-      lastSavedRef.current = legacy.length ? JSON.stringify(legacy) : null;
+      await save(initial);
+      lastSavedRef.current = JSON.stringify(initial);
     }
+
     loadedRef.current = true;
     setStatus("ready");
     setError("");
-  }, [api, save]);
+  }, [api, ensureFolder, readJourneyFile, save]);
 
   const signIn = useCallback(async () => {
     if (!clientId?.trim()) {
-      setConfigured(false);
       setError("Google sign-in is not configured yet. Add VITE_GOOGLE_CLIENT_ID to the deployment environment.");
       setStatus("error");
       return;
@@ -130,32 +173,26 @@ export function useGoogleDriveState<T extends Journey[]>() {
       setStatus("error");
       return;
     }
+    setStatus("loading");
+    setError("");
     try {
-      const token = await new Promise<string>((resolve, reject) => {
-        pendingLoginRef.current = resolve;
-        tokenClientRef.current = window.google!.accounts.oauth2.initTokenClient({
+      await new Promise<void>((resolve, reject) => {
+        window.google!.accounts.oauth2.initTokenClient({
           client_id: clientId,
           scope: DRIVE_SCOPE,
           callback: (response) => {
-            pendingLoginRef.current = null;
             if (response.error || !response.access_token) {
               reject(new Error(response.error_description || response.error || "Google sign-in was not completed."));
               return;
             }
             tokenRef.current = response.access_token;
             expiresAtRef.current = Date.now() + (response.expires_in ?? 3600) * 1000;
-            resolve(response.access_token);
+            resolve();
           },
-          error_callback: (oauthError) => {
-            pendingLoginRef.current = null;
-            reject(new Error(oauthError.message || "Google sign-in popup failed. Allow popups and try again."));
-          },
-        });
-        tokenClientRef.current.requestAccessToken({ prompt: "select_account" });
+          error_callback: (oauthError) => reject(new Error(oauthError.message || "Google sign-in popup failed. Allow popups and try again.")),
+        }).requestAccessToken({ prompt: "select_account" });
       });
-      if (!token) return;
-      if (!loadedRef.current) await loadFromDrive();
-      else { setStatus("ready"); setError(""); }
+      await loadFromDrive();
     } catch (cause) {
       tokenRef.current = null;
       setStatus("error");
@@ -177,26 +214,27 @@ export function useGoogleDriveState<T extends Journey[]>() {
     }
     tokenRef.current = null;
     expiresAtRef.current = 0;
+    folderIdRef.current = null;
     fileIdRef.current = null;
     lastSavedRef.current = null;
     loadedRef.current = false;
     setValue([] as unknown as T);
     setStatus("signed-out");
     setError("");
-    if (token && window.google?.accounts?.oauth2) {
-      window.google.accounts.oauth2.revoke(token, () => undefined);
-    }
+    if (token && window.google?.accounts?.oauth2) window.google.accounts.oauth2.revoke(token, () => undefined);
   }, [save, value]);
 
   useEffect(() => {
     if (!loadedRef.current || status !== "ready") return;
     const snapshot = value;
+    const serialized = JSON.stringify(snapshot);
+    if (serialized === lastSavedRef.current) return;
     const timer = window.setTimeout(() => {
       setStatus("saving");
       writeQueueRef.current = writeQueueRef.current
         .catch(() => undefined)
         .then(() => save(snapshot))
-        .then(() => { if (loadedRef.current) setStatus("ready"); setError(""); })
+        .then(() => { lastSavedRef.current = serialized; if (loadedRef.current) setStatus("ready"); setError(""); })
         .catch((cause: unknown) => {
           if (loadedRef.current) setStatus(tokenRef.current ? "error" : "needs-reauth");
           setError(cause instanceof Error ? cause.message : "Could not save to Google Drive.");
