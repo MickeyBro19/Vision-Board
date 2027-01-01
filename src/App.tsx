@@ -33,18 +33,18 @@ const isValidJourney=(value:unknown):value is Journey=>{
   typeof value.name!=="string"||!value.name.trim()||
   typeof value.createdAt!=="string"||Number.isNaN(Date.parse(value.createdAt))||
   !Array.isArray(value.boards)||value.boards.length===0)return false;
- const boardIds=new Set<string>(),cardIds=new Set<string>();
+ const allIds=new Set<string>([value.id]);
  for(const board of value.boards){
-  if(!isRecord(board)||typeof board.id!=="string"||!board.id.trim()||boardIds.has(board.id)||
+  if(!isRecord(board)||typeof board.id!=="string"||!board.id.trim()||allIds.has(board.id)||
    typeof board.year!=="number"||!Number.isInteger(board.year)||
    typeof board.heading!=="string"||!board.heading.trim()||
    !Array.isArray(board.cards)||!board.cards.every(isValidCard))return false;
-  boardIds.add(board.id);
+  allIds.add(board.id);
   const ids=new Set((board.cards as Card[]).map(card=>card.id));
   if(ids.size!==(board.cards as Card[]).length)return false;
   for(const card of board.cards as Card[]){
-   if(cardIds.has(card.id)||(card.parentId&&(!ids.has(card.parentId)||card.parentId===card.id)))return false;
-   cardIds.add(card.id);
+   if(allIds.has(card.id)||(card.parentId&&(!ids.has(card.parentId)||card.parentId===card.id)))return false;
+   allIds.add(card.id);
   }
  }
  return true;
