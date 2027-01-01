@@ -111,6 +111,7 @@ export function useGoogleDriveState<T extends Journey[]>() {
       } catch { /* Invalid legacy browser data is left untouched for manual recovery. */ }
       setValue(legacy);
       if (legacy.length) await save(legacy);
+      lastSavedRef.current = legacy.length ? JSON.stringify(legacy) : null;
     }
     loadedRef.current = true;
     setStatus("ready");
