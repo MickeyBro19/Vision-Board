@@ -52,7 +52,10 @@ const isValidJourney=(value:unknown):value is Journey=>{
 
 
 export default function App(){
- const drive=useGoogleDriveState<Journey[]>();\n const journeys=drive.value;\n const setJourneys=drive.setValue;\n const persistenceError=drive.error;
+ const drive=useGoogleDriveState<Journey[]>();
+ const journeys=drive.value;
+ const setJourneys=drive.setValue;
+ const persistenceError=drive.error;
  const [journeyId,setJourneyId]=useState<string|null>(null),[year,setYear]=useState<number|null>(null);
  const [journeyOpen,setJourneyOpen]=useState(false),[promptCopied,setPromptCopied]=useState(false),[cardOpen,setCardOpen]=useState(false),[editing,setEditing]=useState<Card|null>(null),[menu,setMenu]=useState(false),[confirm,setConfirm]=useState(false),[confirmTarget,setConfirmTarget]=useState<"year"|"journey">("year"),[error,setError]=useState("");
  const fileRef=useRef<HTMLInputElement>(null),canvasRef=useRef<HTMLDivElement>(null),drag=useRef<{id:string;startX:number;startY:number;clientX:number;clientY:number;x:number;y:number;zoom:number;element:HTMLElement;frame:number|null}|null>(null);
